@@ -4,7 +4,7 @@ import subprocess
 import urllib.parse
 from pathlib import Path
 
-from . import config, planner
+from . import config, planner, slicer
 
 
 class PrinterError(Exception):
@@ -54,7 +54,7 @@ def send_plate(n: int, plan_id: str | None = None) -> str:
         plate = planner.get_plate(plan, n, plan_id)
         if not plate.gcode:
             raise ValueError(f"plate {n} is not sliced - run printq plan")
-        name = f"printq-{plan.created}-plate{n}-{plate.color}.gcode"
+        name = f"printq-{plan.created}-plate{n}-{slicer.slug(plate.color)}.gcode"
         upload(Path(plate.gcode), name)
         plate.uploaded_as = name
         planner.save_plan(plan)

@@ -92,8 +92,9 @@ class _Plate:
         return None
 
 
-def pack(items, bed=config.BED, spacing=config.SPACING, margin=config.MARGIN, step=2.0):
-    """Return one list of Placements per plate."""
+def pack(items, bed=None, spacing=config.SPACING, margin=config.MARGIN, step=2.0):
+    """Return one list of Placements per plate. bed defaults to the configured size."""
+    bed = bed or config.bed()
     plates: list[_Plate] = []
     def size(i):
         # biggest bounding box first: L-shaped / hollow outlines claim a plate early, so small parts

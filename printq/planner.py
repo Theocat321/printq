@@ -179,7 +179,7 @@ def make_plan(do_slice: bool = True) -> Plan:
             plate.overnight = (job.seconds or 0) > config.OVERNIGHT_SECONDS
             result.append(plate)
             continue
-        stl = outdir / f"plate-{n}-{plate.color}.stl"
+        stl = outdir / f"plate-{n}-{slicer.slug(plate.color)}.stl"
         slicer.write_plate_stl(placements, lambda key: by_id[key.split("#")[0]].stl, stl)
         plate.stl = str(stl)
         if do_slice:

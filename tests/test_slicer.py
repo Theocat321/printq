@@ -8,7 +8,7 @@ from printq import config, slicer
 from printq.footprint import load_footprint
 from printq.pack import Item, Placement, pack
 
-needs_orca = pytest.mark.skipif(not os.path.exists(config.ORCA), reason="OrcaSlicer not installed")
+needs_orca = pytest.mark.skipif(not os.path.exists(config.orca()), reason="OrcaSlicer not installed")
 
 
 def test_parse_stats(tmp_path):
@@ -58,7 +58,7 @@ def test_orca_keeps_positions(cube, tmp_path):
     pl = Placement("a#0", 0, 150.0, 20.0, box(150, 20, 170, 40))
     stl = tmp_path / "plate.stl"
     slicer.write_plate_stl([pl], lambda key: a, stl)
-    res = slicer.slice_plate(stl, config.DEFAULT_PROCESS, tmp_path / "out")
+    res = slicer.slice_plate(stl, config.process(), tmp_path / "out")
     assert res.gcode.exists() and res.seconds > 0 and res.grams > 0
     (cx, cy), = slicer.object_centres(res.gcode)
     assert (cx, cy) == pytest.approx((160, 30), abs=1.0)

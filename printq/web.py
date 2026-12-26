@@ -45,7 +45,7 @@ def _path_d(geom) -> str:
 
 
 def plate_svg(plate, colours=None) -> str:
-    W, H = config.BED
+    W, H = config.bed()
     if getattr(plate, "presliced", False) and not plate.placements:
         return (f'<svg viewBox="0 0 {W:.0f} {H:.0f}" xmlns="http://www.w3.org/2000/svg" class="plate">'
                 f'<rect x="0.5" y="0.5" width="{W - 1:.0f}" height="{H - 1:.0f}" rx="4" fill="#fafaf7" '
@@ -121,7 +121,7 @@ VIEWER_HTML = r"""
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-const BED = [220, 215], loader = new GLTFLoader(), cache = {};
+const BED = __BED__, loader = new GLTFLoader(), cache = {};
 // list toggles (remembered in this browser)
 const list = document.getElementById("plates");
 for (const [id, cls, invert] of [["toggle-printed", "hide-printed", true], ["toggle-compact", "compact", false]]) {
@@ -142,8 +142,8 @@ function makeScene(gltf) {
   const bed = new THREE.Mesh(new THREE.BoxGeometry(BED[0], BED[1], 2),
     new THREE.MeshStandardMaterial({ color: 0x2b2d31, roughness: .9 }));
   bed.position.set(BED[0] / 2, BED[1] / 2, -1); root.add(bed);
-  const grid = new THREE.GridHelper(220, 11, 0x555a63, 0x44484f); grid.rotation.x = Math.PI / 2;
-  grid.position.set(110, 107.5, 0.05); root.add(grid);
+  const grid = new THREE.GridHelper(1, 11, 0x555a63, 0x44484f); grid.rotation.x = Math.PI / 2;
+  grid.scale.set(BED[0], 1, BED[1]); grid.position.set(BED[0] / 2, BED[1] / 2, 0.05); root.add(grid);
   const model = gltf.scene.clone(true);
   // GLB from trimesh has no normals: flat shading lights each face from its own geometry
   model.traverse(o => { if (o.isMesh) { o.material = new THREE.MeshStandardMaterial({
@@ -325,7 +325,7 @@ def render_index() -> str:
            f"<title>printq</title><style>{CSS}</style>"]
     if _state["planning"]:
         out.append("<meta http-equiv='refresh' content='3'>")
-    out.append("</head><body><h1>printq · K2 SE queue</h1>")
+    out.append("</head><body><h1>printq · print queue</h1>")
     st, st_err = _printer_status()
     out.append(f"<div>{_printer_line(st, st_err)}</div>")
     out.append(_now_printing(st, plan))
@@ -388,7 +388,7 @@ def render_index() -> str:
                "<input name='color' value='white' size='8'> "
                "<input name='grams' placeholder='grams left' size='9'> <button>Set</button></form>")
     out.append("<p class='muted' style='margin-top:32px'>Uploads only. Start prints on the printer screen.</p>")
-    out.append(VIEWER_HTML)
+    out.append(VIEWER_HTML.replace("__BED__", str(list(config.bed()))))
     out.append("</body></html>")
     return "".join(out)
 

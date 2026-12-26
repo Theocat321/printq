@@ -34,10 +34,11 @@ def load_footprint(stl):
 def check_fits(stl) -> None:
     mesh = load_mesh(stl)
     x, y, z = mesh.extents
-    w, h = config.BED[0] - 2 * config.MARGIN, config.BED[1] - 2 * config.MARGIN
-    if z > config.MAX_Z:
-        raise ValueError(f"part is {z:.0f} mm tall, printer max is {config.MAX_Z:.0f} mm")
+    (bed_x, bed_y), max_z = config.bed(), config.max_z()
+    w, h = bed_x - 2 * config.MARGIN, bed_y - 2 * config.MARGIN
+    if z > max_z:
+        raise ValueError(f"part is {z:.0f} mm tall, printer max is {max_z:.0f} mm")
     if not ((x <= w and y <= h) or (y <= w and x <= h)):
         raise ValueError(
-            f"part {x:.0f}x{y:.0f}x{z:.0f} mm does not fit {config.BED[0]:.0f}x{config.BED[1]:.0f} bed"
+            f"part {x:.0f}x{y:.0f}x{z:.0f} mm does not fit {bed_x:.0f}x{bed_y:.0f} bed"
         )

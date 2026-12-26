@@ -91,15 +91,23 @@ def object_heights(path) -> dict:
     return heights
 
 
+def slug(text: str) -> str:
+    """Text that is safe inside a file name: 'grey/white' -> 'grey-white'."""
+    return re.sub(r"[^\w.+-]+", "-", text).strip("-.") or "plate"
+
+
 def slice_plate(stl: Path, process: Path, outdir: Path) -> SliceResult:
     outdir.mkdir(parents=True, exist_ok=True)
     cmd = [
-        config.ORCA, "--arrange", "0", "--orient", "0", "--slice", "0",
-        "--load-settings", f"{config.MACHINE};{process}",
-        "--load-filaments", str(config.FILAMENT),
+        config.orca(), "--arrange", "0", "--orient", "0", "--slice", "0",
+        "--load-settings", f"{config.machine()};{process}",
+        "--load-filaments", str(config.filament()),
         "--outputdir", str(outdir), str(stl),
     ]
-    run = subprocess.run(cmd, capture_output=True, text=True, timeout=1800)
+    try:
+        run = subprocess.run(cmd, capture_output=True, text=True, timeout=1800)
+    except (FileNotFoundError, PermissionError):
+        raise RuntimeError(f"can't run OrcaSlicer at {config.orca()} - set it with: printq config --orca /path/to/OrcaSlicer")
     gcodes = sorted(outdir.glob("*.gcode"), key=lambda p: p.stat().st_mtime)
     if run.returncode != 0 or not gcodes:
         tail = (run.stdout + run.stderr).strip().splitlines()[-3:]

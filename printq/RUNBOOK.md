@@ -1,12 +1,12 @@
-# printq runbook: adding print work from any session
+# printq runbook: adding print work from scripts and AI agents
 
-There is one queue on this Mac for the Creality K2 SE. Every Claude session, and any terminal, adds to the same list.
-The user sees it at http://127.0.0.1:7431 and starts every print on the printer screen.
+There is one queue per computer. Every terminal, script and agent session adds to the same list.
+The user sees it at http://127.0.0.1:7431 (`printq serve`) and starts every print on the printer screen.
 
 ## 1. Prepare the STL
 - Make one STL per distinct part, **already oriented for printing**. printq only turns parts about Z; it never tips them over.
-- The part must fit 218 x 213 mm and be no taller than 245 mm. `printq add` refuses anything larger.
-- Pick a process JSON (layer height, walls, infill, supports). Copy `printq/profiles/base-process.json` and change it, or reuse a model's own `slicing/*.json`. Parts only share a plate when the colour **and** the process are the same.
+- The part must fit the bed with a 1 mm margin, and the height limit. `printq config` shows both; `printq add` refuses anything larger.
+- Pick a process JSON (layer height, walls, infill, supports). Copy the default one (`printq config` shows its path) and change it, or leave `--process` off to use the default. Parts only share a plate when the colour **and** the process are the same.
 
 ## 2. Add it
 ```sh

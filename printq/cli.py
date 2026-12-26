@@ -1,10 +1,23 @@
 """printq command line."""
 import argparse
+import datetime as dt
 import getpass
 import os
 import sys
+from pathlib import Path
 
-from . import planner, printer, store
+from . import config, planner, printer, store
+
+
+def _date(text: str) -> str:
+    return dt.date.fromisoformat(text).isoformat()
+
+
+def _existing_file(text: str) -> str:
+    p = Path(text).expanduser().resolve()
+    if not p.is_file():
+        raise argparse.ArgumentTypeError(f"no such file: {text}")
+    return str(p)
 
 
 def _fmt_jobs(jobs) -> str:
@@ -50,15 +63,15 @@ def fmt_plan(plan) -> str:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="printq", description="K2 SE print queue")
+    p = argparse.ArgumentParser(prog="printq", description="3D print queue and plate packer")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     a = sub.add_parser("add", help="queue an STL (already oriented for printing)")
     a.add_argument("stl")
     a.add_argument("--qty", type=int, default=1)
     a.add_argument("--color", default="white")
-    a.add_argument("--process", help="Orca process JSON (default: profiles/base-process.json)")
-    a.add_argument("--due", help="YYYY-MM-DD; earlier due prints first")
+    a.add_argument("--process", help="Orca process JSON (default: see printq config)")
+    a.add_argument("--due", type=_date, help="YYYY-MM-DD; earlier due prints first")
     a.add_argument("--note", default="")
     a.add_argument("--by", default=os.environ.get("PRINTQ_BY", getpass.getuser()))
 
@@ -66,7 +79,7 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("gcode")
     g.add_argument("--color", default="white", help="starting filament, e.g. grey or grey+white")
     g.add_argument("--note", default="", help="e.g. 'PAUSE at Z44.48: swap to white'")
-    g.add_argument("--due")
+    g.add_argument("--due", type=_date, help="YYYY-MM-DD")
     g.add_argument("--on-printer", action="store_true", help="already uploaded under the same file name")
     g.add_argument("--printer-file", help="already uploaded under this name")
     g.add_argument("--by", default=os.environ.get("PRINTQ_BY", getpass.getuser()))
@@ -74,7 +87,7 @@ def build_parser() -> argparse.ArgumentParser:
     ls = sub.add_parser("list", help="show queued jobs")
     ls.add_argument("--all", action="store_true", help="include finished jobs")
 
-    st = sub.add_parser("set", help="change how many of a job are still to print")
+    st = sub.add_parser("set", help="change a queued job: copies left, colour or process")
     st.add_argument("id")
     st.add_argument("--left", type=int)
     st.add_argument("--color")
@@ -98,10 +111,16 @@ def build_parser() -> argparse.ArgumentParser:
     mv.add_argument("plate", type=int)
     mv.add_argument("direction", choices=["up", "down", "top", "bottom"])
 
-    cf = sub.add_parser("config", help="show or set settings (printer address)")
+    cf = sub.add_parser("config", help="show or change settings (printer, bed, profiles)")
     cf.add_argument("--moonraker", help="e.g. http://192.168.1.50:7125")
+    cf.add_argument("--bed", type=config.parse_bed, metavar="XxY", help="bed size in mm, e.g. 220x215")
+    cf.add_argument("--max-z", type=config.parse_mm, metavar="MM", help="tallest part in mm")
+    cf.add_argument("--orca", type=_existing_file, help="OrcaSlicer executable")
+    cf.add_argument("--machine", type=_existing_file, help="Orca machine profile JSON")
+    cf.add_argument("--filament", type=_existing_file, help="Orca filament profile JSON")
+    cf.add_argument("--process", type=_existing_file, help="default Orca process profile JSON")
 
-    sub.add_parser("runbook", help="how to add work from another session")
+    sub.add_parser("runbook", help="step-by-step guide for scripts and AI agents")
 
     pl = sub.add_parser("plan", help="pack + slice the queue into plates")
     pl.add_argument("--no-slice", action="store_true", help="pack only (fast)")
@@ -163,22 +182,23 @@ def run(args) -> None:
         planner.move_plate(args.plate, delta)
         print(fmt_plan(planner.load_plan()))
     elif args.cmd == "config":
-        from . import config
-
-        if args.moonraker:
-            config.set_value("moonraker", args.moonraker.rstrip("/"))
-        print(f"moonraker: {config.moonraker() or '(not set)'}\norca: {config.ORCA}")
+        for key in ("moonraker", "bed", "max_z", "orca", "machine", "filament", "process"):
+            value = getattr(args, key)
+            if value is not None:
+                config.set_value(key, value)
+        x, y = config.bed()
+        print(f"moonraker: {config.moonraker() or '(not set)'}\nbed:       {x:g}x{y:g} mm, max height {config.max_z():g} mm\n"
+              f"orca:      {config.orca()}\nmachine:   {config.machine()}\n"
+              f"filament:  {config.filament()}\nprocess:   {config.process()}")
     elif args.cmd == "runbook":
-        from . import config
-
-        print((config.PROFILES_DIR.parent / "RUNBOOK.md").read_text())
+        print(config.RUNBOOK.read_text())
     elif args.cmd == "plan":
         print(fmt_plan(planner.make_plan(do_slice=not args.no_slice)))
     elif args.cmd == "send":
         name = printer.send_plate(args.plate, plan_id=args.plan)
         print(f"uploaded {name} - start it from the printer screen")
     elif args.cmd == "serve":
-        from . import config, web
+        from . import web
 
         web.serve(args.port or config.PORT)
     elif args.cmd == "status":
@@ -197,7 +217,10 @@ def main(argv=None) -> None:
     except printer.PrinterError as e:
         print(f"printq: {e}", file=sys.stderr)
         sys.exit(2)
-    except (ValueError, KeyError, FileNotFoundError, RuntimeError) as e:
+    except OSError as e:
+        print(f"printq: {e}", file=sys.stderr)
+        sys.exit(1)
+    except (ValueError, KeyError, RuntimeError) as e:
         msg = e.args[0] if e.args else str(e)
         print(f"printq: {msg}", file=sys.stderr)
         sys.exit(1)

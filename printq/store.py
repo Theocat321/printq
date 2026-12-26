@@ -61,7 +61,7 @@ def _locked(write: bool = True):
 
 
 def _copy_process(process) -> str:
-    src = Path(process) if process else config.DEFAULT_PROCESS
+    src = Path(process) if process else config.process()
     data = src.read_bytes()
     dst = config.home() / "processes" / f"{src.stem}-{hashlib.sha1(data).hexdigest()[:8]}.json"
     if not dst.exists():

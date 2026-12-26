@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "printq"
+version = "0.1.0"
+description = "3D print queue and plate packer for Klipper printers: packs parts onto the fewest plates, slices with OrcaSlicer, uploads to Moonraker"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT AND AGPL-3.0-only"  # AGPL: bundled Creality profiles only
+license-files = ["LICENSE"]
+keywords = ["3d-printing", "klipper", "moonraker", "orcaslicer", "nesting", "print-queue"]
+classifiers = [
+    "Environment :: Console",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+]
+dependencies = ["numpy", "scipy", "shapely>=2.0", "trimesh>=4.0", "manifold3d", "mapbox-earcut"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+printq = "printq.cli:main"
+
+[project.urls]
+Repository = "https://github.com/Theocat321/printq"
+Issues = "https://github.com/Theocat321/printq/issues"
+
+[tool.setuptools]
+packages = ["printq"]
+
+[tool.setuptools.package-data]
+printq = ["RUNBOOK.md", "profiles/*.json", "profiles/README.md"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+markers = ["orca: needs the OrcaSlicer binary"]

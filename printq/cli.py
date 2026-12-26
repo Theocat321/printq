@@ -76,7 +76,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     st = sub.add_parser("set", help="change how many of a job are still to print")
     st.add_argument("id")
-    st.add_argument("--left", type=int, required=True)
+    st.add_argument("--left", type=int)
+    st.add_argument("--color")
+    st.add_argument("--process", help="Orca process JSON")
 
     r = sub.add_parser("rm", help="remove a job")
     r.add_argument("id")
@@ -89,6 +91,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     pr = sub.add_parser("printing", help="mark plate N as on the printer now")
     pr.add_argument("--plate", type=int, required=True)
+    pr.add_argument("--off", action="store_true", help="undo: plate is not printing")
     pr.add_argument("--plan", help="refuse unless this plan id is current")
 
     mv = sub.add_parser("move", help="change print order of plate N")
@@ -128,8 +131,14 @@ def run(args) -> None:
     elif args.cmd == "list":
         print(_fmt_jobs(store.list_jobs(include_done=args.all)))
     elif args.cmd == "set":
-        j = store.set_remaining(args.id, args.left)
-        print(f"{j.id} {j.name}: {j.remaining} left")
+        if args.left is None and not args.color and not args.process:
+            raise ValueError("give --left, --color and/or --process")
+        j = store.get_job(args.id)
+        if args.left is not None:
+            j = store.set_remaining(args.id, args.left)
+        if args.color or args.process:
+            j = store.update_job(args.id, color=args.color, process=args.process)
+        print(f"{j.id} {j.name}: {j.remaining} left, {j.color}, {os.path.basename(j.process)}")
     elif args.cmd == "rm":
         store.remove_job(args.id)
         print(f"removed {args.id}")
@@ -143,8 +152,12 @@ def run(args) -> None:
         else:
             raise ValueError("give a job id or --plate N")
     elif args.cmd == "printing":
-        planner.start_plate(args.plate, plan_id=args.plan)
-        print(f"plate {args.plate} marked printing")
+        if args.off:
+            planner.stop_plate(args.plate, plan_id=args.plan)
+            print(f"plate {args.plate} no longer marked printing")
+        else:
+            planner.start_plate(args.plate, plan_id=args.plan)
+            print(f"plate {args.plate} marked printing")
     elif args.cmd == "move":
         delta = {"up": -1, "down": 1, "top": -10**6, "bottom": 10**6}[args.direction]
         planner.move_plate(args.plate, delta)
